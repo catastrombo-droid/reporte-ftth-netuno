@@ -68,15 +68,23 @@
       flex: 1 1 260px;
     }
 
-    .brand-badge {
-      background: rgba(255, 255, 255, 0.14);
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      padding: 6px 10px;
+    .brand-logo-box {
+      background: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      padding: 5px 9px;
       border-radius: 6px;
-      font-weight: 700;
-      font-size: 13px;
-      letter-spacing: 0.8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       flex-shrink: 0;
+    }
+
+    .brand-logo-img {
+      height: 28px;
+      max-width: 115px;
+      width: auto;
+      object-fit: contain;
+      display: block;
     }
 
     .brand > div:last-child {
@@ -521,12 +529,47 @@
     }
 
     @media (max-width: 640px) {
-      .card {
-        padding: 14px;
+      .topbar {
+        position: static;
+        padding: 8px 12px;
+        border-bottom-width: 2px;
       }
       .topbar-inner {
-        flex-direction: column;
-        align-items: flex-start;
+        flex-direction: row;
+        flex-wrap: nowrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .brand {
+        flex: 1 1 auto;
+        gap: 8px;
+      }
+      .brand-logo-box {
+        padding: 3px 6px;
+        border-radius: 5px;
+      }
+      .brand-logo-img {
+        height: 22px;
+        max-width: 82px;
+      }
+      .brand-title {
+        font-size: 13.5px;
+        line-height: 1.2;
+      }
+      .brand-sub {
+        display: none;
+      }
+      .status-pill {
+        font-size: 10.5px;
+        padding: 4px 8px;
+      }
+      .container {
+        margin: 12px auto 24px;
+        padding: 0 12px;
+      }
+      .card {
+        padding: 14px;
       }
       .block-bottom-actions .btn,
       .actions-footer .btn {
@@ -714,7 +757,14 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-badge">NETUNO FTTH</div>
+        <div class="brand-logo-box">
+          <img
+            src="https://lh3.googleusercontent.com/d/1nEvgw6_dBi9CGGQNm5lX_TdUiSmATilc"
+            alt="Netuno"
+            class="brand-logo-img"
+            onerror="this.parentElement.innerHTML='<span style=\'color:#0A2540;font-weight:700;font-size:12px;\'>NETUNO</span>';"
+          />
+        </div>
         <div>
           <h1 class="brand-title">Sistema de Reporte de Trabajos en Campo</h1>
           <p class="brand-sub">Registro operativo de contratistas, actividades, materiales y comprobantes PDF</p>
