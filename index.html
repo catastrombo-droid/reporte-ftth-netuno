@@ -732,9 +732,9 @@
         <strong id="pdfResultTitle" style="color: var(--success-text);">Reporte guardado con éxito</strong>
         <div id="pdfResultMeta" style="font-size: 13px; color: #047857; margin-top: 2px;"></div>
       </div>
-      <a id="pdfDownloadLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-navy">
-        Abrir / Descargar Comprobante PDF
-      </a>
+      <button type="button" id="pdfDownloadBtn" class="btn btn-navy">
+        Descargar Comprobante PDF
+      </button>
     </div>
 
     <form id="reporteForm" novalidate>
@@ -884,7 +884,9 @@
       tabulador: [],
       nodos: [],
       materiales: [],
-      isSubmitting: false
+      isSubmitting: false,
+      ultimoPdfBase64: "",
+      ultimoPdfNombre: ""
     };
 
     const els = {
@@ -893,7 +895,7 @@
       pdfResultBox: document.getElementById("pdfResultBox"),
       pdfResultTitle: document.getElementById("pdfResultTitle"),
       pdfResultMeta: document.getElementById("pdfResultMeta"),
-      pdfDownloadLink: document.getElementById("pdfDownloadLink"),
+      pdfDownloadBtn: document.getElementById("pdfDownloadBtn"),
       form: document.getElementById("reporteForm"),
       fechaTrabajo: document.getElementById("fechaTrabajo"),
       idContratista: document.getElementById("idContratista"),
@@ -921,6 +923,16 @@
       btnVolverEditar: document.getElementById("btnVolverEditar"),
       btnConfirmarEnvio: document.getElementById("btnConfirmarEnvio")
     };
+
+    function convertirUrlImagenDirecta(url) {
+      if (!url) return "";
+      const str = String(url).trim();
+      const matchDrive = str.match(/\/d\/([a-zA-Z0-9_-]+)/) || str.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (matchDrive && matchDrive[1]) {
+        return `https://lh3.googleusercontent.com/d/${matchDrive[1]}`;
+      }
+      return str;
+    }
 
     function normalizarTexto(txt) {
       return String(txt || "")
@@ -1180,6 +1192,12 @@
       els.btnVolverEditar.addEventListener("click", cerrarModal);
       els.btnConfirmarEnvio.addEventListener("click", confirmarYEnviarReporte);
 
+      els.pdfDownloadBtn.addEventListener("click", () => {
+        if (state.ultimoPdfBase64) {
+          dispararDescargaDesdeBase64(state.ultimoPdfBase64, state.ultimoPdfNombre || "comprobante.pdf");
+        }
+      });
+
       els.modal.addEventListener("click", (e) => {
         if (e.target === els.modal) cerrarModal();
       });
@@ -1264,7 +1282,8 @@
       const dir = obtenerCampoFlexible(c, ["Direccion", "Direccion_Fiscal"]);
       const tel = obtenerCampoFlexible(c, ["Telefono", "Celular"]);
       const mail = obtenerCampoFlexible(c, ["Email", "Correo"]);
-      const logo = obtenerCampoFlexible(c, ["URL_Logo", "Logo", "URL"]);
+      const logoRaw = obtenerCampoFlexible(c, ["URL_Logo", "Logo", "URL"]);
+      const logoDirecto = convertirUrlImagenDirecta(logoRaw);
 
       els.contratistaBar.classList.add("visible");
       els.previewMiniNombre.textContent = raz;
@@ -1272,8 +1291,11 @@
       els.previewMiniDir.textContent = dir;
       els.previewMiniContacto.textContent = [tel ? `Tel: ${tel}` : "", mail].filter(Boolean).join(" | ");
 
-      if (logo) {
-        els.previewMiniLogo.src = logo;
+      if (logoDirecto) {
+        els.previewMiniLogo.onerror = function () {
+          this.style.display = "none";
+        };
+        els.previewMiniLogo.src = logoDirecto;
         els.previewMiniLogo.style.display = "block";
       } else {
         els.previewMiniLogo.style.display = "none";
@@ -1509,34 +1531,32 @@
       };
     }
 
-    function obtenerUrlDescargaDirectaPDF(urlDrive) {
-      if (!urlDrive) return "";
-      const matchSlash = String(urlDrive).match(/\/d\/([a-zA-Z0-9_-]+)/);
-      const matchId = String(urlDrive).match(/[?&]id=([a-zA-Z0-9_-]+)/);
-      const fileId = (matchSlash && matchSlash[1]) || (matchId && matchId[1]);
-      if (fileId) {
-        return `https://drive.google.com/uc?export=download&id=${fileId}`;
-      }
-      return urlDrive;
-    }
+    function dispararDescargaDesdeBase64(base64Str, nombreArchivo) {
+      if (!base64Str) return false;
+      try {
+        const byteCharacters = atob(base64Str);
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+          byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const byteArray = new Uint8Array(byteNumbers);
+        const blob = new Blob([byteArray], { type: "application/pdf" });
+        const blobUrl = URL.createObjectURL(blob);
 
-    function dispararDescargaAutomaticaPDF(urlPDF, nombreArchivo) {
-      const urlDescarga = obtenerUrlDescargaDirectaPDF(urlPDF);
-      if (!urlDescarga) return;
-
-      const link = document.createElement("a");
-      link.href = urlDescarga;
-      if (nombreArchivo) {
-        link.setAttribute("download", nombreArchivo);
+        const link = document.createElement("a");
+        link.href = blobUrl;
+        link.download = nombreArchivo || "comprobante.pdf";
+        link.style.display = "none";
+        document.body.appendChild(link);
+        link.click();
+        setTimeout(() => {
+          URL.revokeObjectURL(blobUrl);
+          link.remove();
+        }, 2000);
+        return true;
+      } catch (e) {
+        return false;
       }
-      link.setAttribute("target", "_blank");
-      link.setAttribute("rel", "noopener noreferrer");
-      link.style.display = "none";
-      document.body.appendChild(link);
-      link.click();
-      setTimeout(() => {
-        link.remove();
-      }, 1000);
     }
 
     function abrirVistaPrevia() {
@@ -1552,7 +1572,8 @@
       const dir = obtenerCampoFlexible(c, ["Direccion", "Direccion_Fiscal"]);
       const tel = obtenerCampoFlexible(c, ["Telefono", "Celular"]);
       const mail = obtenerCampoFlexible(c, ["Email", "Correo"]);
-      const logo = obtenerCampoFlexible(c, ["URL_Logo", "Logo", "URL"]);
+      const logoRaw = obtenerCampoFlexible(c, ["URL_Logo", "Logo", "URL"]);
+      const logoDirecto = convertirUrlImagenDirecta(logoRaw);
 
       const idN = obtenerCampoFlexible(n, ["ID_Nodo", "Codigo_Nodo", "Nodo", "ID", "Codigo"]) || payload.idNodo;
       const nomN = obtenerCampoFlexible(n, ["Nombre_Nodo", "Nombre", "Descripcion"]);
@@ -1583,7 +1604,7 @@
       els.modalBody.innerHTML = `
         <div class="preview-doc-header">
           <div>
-            ${logo ? `<img src="${escapeHtml(logo)}" alt="Logo" class="preview-logo" />` : ""}
+            ${logoDirecto ? `<img src="${escapeHtml(logoDirecto)}" alt="Logo" class="preview-logo" onerror="this.style.display='none'" />` : ""}
             <div class="preview-company-name">${escapeHtml(raz)}</div>
             <div class="preview-company-sub">
               <strong>RIF:</strong> ${escapeHtml(rif)} · <strong>Código:</strong> ${escapeHtml(idC)}<br>
@@ -1685,14 +1706,21 @@
         }
 
         cerrarModal();
+        state.ultimoPdfBase64 = json.data.pdfBase64 || "";
+        state.ultimoPdfNombre = json.data.nombreArchivoPDF || `${json.data.idReporte}.pdf`;
+
         els.pdfResultBox.classList.add("visible");
         els.pdfResultTitle.textContent = `Comprobante generado: ${json.data.idReporte}`;
-        els.pdfResultMeta.textContent = `Total baremo: $${parsearNumeroFlexible(json.data.totalBaremoUSD).toFixed(2)} · Archivo: ${json.data.nombreArchivoPDF}`;
-        els.pdfDownloadLink.href = obtenerUrlDescargaDirectaPDF(json.data.urlPDF);
+        els.pdfResultMeta.textContent = `Total baremo: $${parsearNumeroFlexible(json.data.totalBaremoUSD).toFixed(2)} · Archivo: ${state.ultimoPdfNombre}`;
 
-        dispararDescargaAutomaticaPDF(json.data.urlPDF, json.data.nombreArchivoPDF);
+        const bajoDirecto = dispararDescargaDesdeBase64(state.ultimoPdfBase64, state.ultimoPdfNombre);
 
-        mostrarAlerta("success", `El reporte ${json.data.idReporte} quedó registrado y se inició la descarga automática del comprobante PDF.`);
+        mostrarAlerta(
+          "success",
+          bajoDirecto
+            ? `El reporte ${json.data.idReporte} quedó registrado y se descargó el comprobante PDF.`
+            : `El reporte ${json.data.idReporte} quedó registrado. Usa el botón "Descargar Comprobante PDF" para guardarlo.`
+        );
         resetearCamposTrasEnvio();
       } catch (err) {
         cerrarModal();
