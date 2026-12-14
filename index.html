@@ -844,9 +844,14 @@
         <strong id="pdfResultTitle" style="color: var(--success-text);">Reporte guardado con éxito</strong>
         <div id="pdfResultMeta" style="font-size: 13px; color: #047857; margin-top: 2px;"></div>
       </div>
-      <button type="button" id="pdfDownloadBtn" class="btn btn-navy">
-        Descargar Comprobante PDF
-      </button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a id="pdfDriveLink" href="#" target="_blank" rel="noopener" class="btn btn-outline" style="display:none;">
+          Ver en Drive
+        </a>
+        <button type="button" id="pdfDownloadBtn" class="btn btn-navy">
+          Descargar Comprobante PDF
+        </button>
+      </div>
     </div>
 
     <form id="reporteForm" novalidate>
@@ -998,7 +1003,8 @@
       materiales: [],
       isSubmitting: false,
       ultimoPdfBase64: "",
-      ultimoPdfNombre: ""
+      ultimoPdfNombre: "",
+      ultimoPdfUrl: ""
     };
 
     const els = {
@@ -1007,6 +1013,7 @@
       pdfResultBox: document.getElementById("pdfResultBox"),
       pdfResultTitle: document.getElementById("pdfResultTitle"),
       pdfResultMeta: document.getElementById("pdfResultMeta"),
+      pdfDriveLink: document.getElementById("pdfDriveLink"),
       pdfDownloadBtn: document.getElementById("pdfDownloadBtn"),
       form: document.getElementById("reporteForm"),
       fechaTrabajo: document.getElementById("fechaTrabajo"),
@@ -1307,6 +1314,8 @@
       els.pdfDownloadBtn.addEventListener("click", () => {
         if (state.ultimoPdfBase64) {
           dispararDescargaDesdeBase64(state.ultimoPdfBase64, state.ultimoPdfNombre || "comprobante.pdf");
+        } else if (state.ultimoPdfUrl) {
+          window.open(state.ultimoPdfUrl, "_blank", "noopener");
         }
       });
 
@@ -1840,21 +1849,33 @@
           throw new Error(json.error || "Error al guardar el reporte.");
         }
 
+        const resData = json.data || json;
+        const idRep = resData.idReporte || json.idReporte || "REPORTE";
+        const totalB = parsearNumeroFlexible(resData.totalBaremoUSD ?? resData.totalBaremo ?? json.totalBaremo ?? 0);
+
         cerrarModal();
-        state.ultimoPdfBase64 = json.data.pdfBase64 || "";
-        state.ultimoPdfNombre = json.data.nombreArchivoPDF || `${json.data.idReporte}.pdf`;
+        state.ultimoPdfBase64 = resData.pdfBase64 || "";
+        state.ultimoPdfNombre = resData.nombreArchivoPDF || `${idRep}.pdf`;
+        state.ultimoPdfUrl = resData.urlPDF || json.urlPDF || "";
 
         els.pdfResultBox.classList.add("visible");
-        els.pdfResultTitle.textContent = `Comprobante generado: ${json.data.idReporte}`;
-        els.pdfResultMeta.textContent = `Total baremo: $${parsearNumeroFlexible(json.data.totalBaremoUSD).toFixed(2)} · Archivo: ${state.ultimoPdfNombre}`;
+        els.pdfResultTitle.textContent = `Comprobante generado: ${idRep}`;
+        els.pdfResultMeta.textContent = `Total baremo: $${totalB.toFixed(2)} · Archivo: ${state.ultimoPdfNombre}`;
+
+        if (state.ultimoPdfUrl) {
+          els.pdfDriveLink.href = state.ultimoPdfUrl;
+          els.pdfDriveLink.style.display = "inline-flex";
+        } else {
+          els.pdfDriveLink.style.display = "none";
+        }
 
         const bajoDirecto = dispararDescargaDesdeBase64(state.ultimoPdfBase64, state.ultimoPdfNombre);
 
         mostrarAlerta(
           "success",
           bajoDirecto
-            ? `El reporte ${json.data.idReporte} quedó registrado y se descargó el comprobante PDF.`
-            : `El reporte ${json.data.idReporte} quedó registrado. Usa el botón "Descargar Comprobante PDF" para guardarlo.`
+            ? `El reporte ${idRep} quedó registrado en la hoja y se descargó el comprobante PDF.`
+            : `El reporte ${idRep} quedó registrado en la hoja y se guardó en Google Drive.`
         );
         resetearCamposTrasEnvio();
       } catch (err) {
